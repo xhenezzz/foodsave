@@ -37,4 +37,15 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
             AND o.status = com.example.FoodSave.order.entity.OrderStatus.COMPLETED
             """)
     List<Order> findCompletedOrdersByUserId(@Param("userId") UUID userId);
+
+    /** Units taken per listing by orders in the given statuses: [listingId, sum(quantity)]. */
+    @Query("SELECT o.listing.id, SUM(o.quantity) FROM Order o WHERE o.status IN :statuses GROUP BY o.listing.id")
+    List<Object[]> soldUnitsByListing(@Param("statuses") List<OrderStatus> statuses);
+
+    /** Who ordered what, for collaborative filtering: [userId, businessId, businessName, category]. */
+    @Query("""
+            SELECT o.user.id, o.listing.business.id, o.listing.business.businessName, o.listing.category
+            FROM Order o WHERE o.status IN :statuses
+            """)
+    List<Object[]> interactions(@Param("statuses") List<OrderStatus> statuses);
 }

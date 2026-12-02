@@ -7,6 +7,7 @@ import type { ListingSort } from "../recommendations";
 import { cityName } from "../utils";
 import { Empty, ListingCard } from "../components";
 import { MapView } from "../MapView";
+import { PersonalPicksRow } from "../MlWidgets";
 
 type Props = {
   city: City;
@@ -71,6 +72,7 @@ export function DiscoverPage({city,listings,hiddenUnknown,nearby,coords,locating
         <button type="button" className={activeCategory === "ALL" ? "category-chip active" : "category-chip"} onClick={() => setCategory("ALL")}><i>✨</i>Все<b>{listings.length}</b></button>
         {categories.map(([key, count]) => { const theme = CATEGORY_THEME[key]; return <button type="button" key={key} style={themeStyle(theme)} className={activeCategory === key ? "category-chip active" : "category-chip"} onClick={() => setCategory(key)}><i>{theme.emoji}</i>{theme.label}<b>{count}</b></button>; })}
       </div>}
+      {!query.trim()&&activeCategory==="ALL"&&<PersonalPicksRow city={city} refreshKey={listings.map(item=>item.id).join()} onOpen={onOpen}/>}
       <div className="recommendation-toolbar" data-reveal aria-label="Сортировка предложений">
         <div className="recommendation-intro"><span className="recommendation-icon"><Sparkles size={19}/></span><div><b>Подбор для тебя</b><small>{location?"Учитываем скидку, рейтинг, количество и расстояние":"Учитываем скидку, рейтинг и наличие. Расстояние — после включения геолокации."}</small>{scoreSource&&<small className="score-source">{scoreSource}</small>}</div></div>
         <label className="recommendation-select"><SlidersHorizontal size={16}/><span>Сортировка</span><select value={effectiveSort} onChange={event => setSort(event.target.value as ListingSort)}><option value="recommended">Рекомендуем</option><option value="discount">Максимальная скидка</option><option value="price">Дешевле</option>{location && <option value="distance">Ближе ко мне</option>}</select></label>

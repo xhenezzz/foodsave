@@ -3,6 +3,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { ArrowRight, Building2, Camera, CheckCircle2, Clock3, Copy, Leaf, MapPin, RefreshCw, ScanLine, ShieldCheck, Sparkles, Star, Ticket, UserRound, X } from "lucide-react";
 import { api } from "./api";
+import { buildSellThroughRequest } from "./ml";
+import { SellThroughPanel } from "./MlWidgets";
 import { NUTRITION_FIELDS, caloriesMismatch, formatNutritionValue, hasNutrition, nutritionError, parseNutritionInput, type NutritionKey } from "./nutrition";
 import { BasketArt, CATEGORY_THEME, FoodCover, HowItWorks, PlanetArt, StoreArt, themeStyle } from "./visuals";
 import type { AiListingDraft, City, ListingFormData, Nutrition, FoodCategory, Impact, Listing, Order, Profile } from "./types";
@@ -206,6 +208,7 @@ export function ListingModal({existing,close,submit}:{existing:Listing|null;clos
       <Field label="Забрать с" type="datetime-local" value={f.pickupStart} onChange={v=>set("pickupStart",v)}/>
       <Field label="Забрать до" type="datetime-local" value={f.pickupEnd} onChange={v=>set("pickupEnd",v)}/>
       <div className="span"><Field label="Истекает (срок действия объявления)" type="datetime-local" value={f.expiresAt} onChange={v=>set("expiresAt",v)}/></div>
+      <SellThroughPanel request={buildSellThroughRequest(f,category)} onApplyPrice={price=>set("foodSavePrice",String(price))}/>
       <div className="span"><Field label="Годен до (срок продукта; подтверждает продавец)" type="datetime-local" required value={productExpiresAt} onChange={setProductExpiresAt}/><p className="muted">Обязательно: продукт должен оставаться годным во время выдачи и ещё 15 минут. AI не заполняет это поле автоматически.</p></div>
       <section className="span nutrition-editor">
         <div className="nutrition-editor-head"><div><strong>Пищевая ценность на 100 г</strong><small>Необязательно — покупатели увидят КБЖУ в карточке</small></div>

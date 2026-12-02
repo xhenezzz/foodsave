@@ -26,7 +26,11 @@ import type {
   Payment,
   StripeCheckoutSession,
   Profile,
-  Review
+  Review,
+  MlModelStatus,
+  PersonalPicks,
+  SellThroughForecast,
+  SellThroughRequest
 } from "./types";
 
 const API_URL = (import.meta.env?.VITE_API_URL || "http://localhost:8081/api").replace(/\/$/, "");
@@ -405,6 +409,15 @@ export const api = {
       request<AdminListing>(`/admin/listings/${id}/cancel`, {method: "POST"}),
     orders: (status?: OrderStatus | "") =>
       request<AdminOrder[]>(`/admin/orders${queryString({status})}`)
+  },
+
+  ml: {
+    sellThrough: (data: SellThroughRequest) =>
+      request<SellThroughForecast>("/ml/sell-through", {method: "POST", body: JSON.stringify(data)}),
+    recommendations: (city?: City, limit = 4) =>
+      request<PersonalPicks>(`/ml/recommendations${queryString({city, limit: String(limit)})}`),
+    model: () => request<MlModelStatus>("/ml/model"),
+    retrain: () => request<MlModelStatus>("/ml/model/retrain", {method: "POST"})
   }
 };
 

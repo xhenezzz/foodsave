@@ -152,3 +152,24 @@ export interface AdminOrder {
   quantity: number; totalPrice: number; status: OrderStatus; paymentStatus: PaymentStatus | null;
   createdAt: string; pickupEnd: string;
 }
+
+// ------------------------------------------------------------------ machine learning
+export type MlSource = "PRIOR" | "TRAINED";
+export interface MlFactor { label: string; impact: number; }
+export interface SellThroughRequest {
+  category: FoodCategory; originalPrice: number; foodSavePrice: number; quantity: number;
+  pickupStart: string; pickupEnd: string;
+}
+export interface SellThroughForecast {
+  probability: number; currentDiscountPercent: number; recommendedDiscountPercent: number;
+  recommendedPrice: number; recommendedProbability: number;
+  curve: {discountPercent: number; probability: number}[];
+  factors: MlFactor[]; source: MlSource; trainingSamples: number;
+}
+export interface MlModelStatus {
+  source: MlSource; samples: number; positiveRate: number; cvAuc: number | null; cvAccuracy: number | null;
+  trainedAt: string | null; learnedWeight: number; weights: MlFactor[];
+}
+export type PickReason = "CATEGORY" | "SIMILAR" | "REPEAT" | "POPULAR" | "BEST_VALUE";
+export interface PersonalPick { listing: Listing; score: number; reason: PickReason; reasonDetail: string | null; }
+export interface PersonalPicks { personalized: boolean; items: PersonalPick[]; }

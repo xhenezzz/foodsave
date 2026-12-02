@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -17,6 +18,15 @@ public interface FoodListingRepository extends JpaRepository<FoodListing, UUID> 
     List<FoodListing> findByStatus(ListingStatus status);
 
     List<FoodListing> findByBusinessId(UUID businessId);
+
+    /** Approved, not cancelled offers whose pickup window is over: training data for the ML model. */
+    @Query("""
+            SELECT f FROM FoodListing f
+            WHERE f.moderationStatus = com.example.FoodSave.moderation.ModerationStatus.APPROVED
+              AND f.status <> com.example.FoodSave.foodlisting.entity.ListingStatus.CANCELED
+              AND f.pickupEnd < :now
+            """)
+    List<FoodListing> findClosedForTraining(@Param("now") LocalDateTime now);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT f FROM FoodListing f WHERE f.id = :id")

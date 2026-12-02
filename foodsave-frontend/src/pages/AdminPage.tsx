@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import { api } from "../api";
 import { CountUp } from "../components";
+import { MlModelCard } from "../MlWidgets";
 import type { AdminApplication, AdminListing, AdminStats, AdminUser, ListingStatus, ModerationStatus, OrderStatus, Role } from "../types";
 import { BUSINESS_TYPES } from "./BusinessApplyPage";
 import { cityName, dt, errText, money, stagger } from "../utils";
@@ -115,6 +116,7 @@ function Overview() {
       <div className="admin-card" data-reveal><ActivityChart data={data.activity}/></div>
       <div className="admin-card" data-reveal><StatusDonut counts={data.ordersByStatus} total={data.totalOrders}/></div>
     </div>
+    <MlModelCard/>
     <div className="admin-card" data-reveal>
       <div className="admin-card-head"><div><h3>Лучшие заведения</h3><p className="muted">По числу завершённых заказов</p></div><Building2 size={22}/></div>
       {data.topBusinesses.length ? <div className="admin-top">{data.topBusinesses.map((b, i) => {
