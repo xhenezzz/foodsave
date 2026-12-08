@@ -3,7 +3,7 @@ import { Leaf, LogOut, RefreshCw, ScanLine } from "lucide-react";
 import { api, httpStatus } from "./api";
 import { parseImpact } from "./impact";
 import type { BusinessApplication, BusinessProfile, City, ListingFormData, FoodSaveQrResponse, Impact, Listing, Loyalty, Order, Profile, Review } from "./types";
-import { errText, confirmedPayment, coordinatesCity, listingsForCity, listingAvailable, listingCity, orderPaidByServer, cityName } from "./utils";
+import { errText, coordinatesCity, listingsForCity, listingAvailable, listingCity, orderPaidByServer, cityName } from "./utils";
 import { AuthModal, ImpactModal, Landing, ListingModal, OrderModal, PasswordModal, ProfileModal, QrModal, ReviewModal, ScannerModal, Toast } from "./components";
 import { DiscoverPage } from "./pages/DiscoverPage";
 import { OrdersPage } from "./pages/OrdersPage";
@@ -13,7 +13,6 @@ import { AdminPage } from "./pages/AdminPage";
 import { EmailVerificationPage } from "./pages/EmailVerificationPage";
 import { ReputationModal } from "./pages/ReputationModal";
 import { StripeCheckoutModal } from "./pages/StripeCheckoutModal";
-import type { StripeCheckoutSession } from "./types";
 
 type Route = "/discover" | "/orders" | "/business" | "/business/apply" | "/admin";
 type EmailFlow = "check" | "verify" | null;
@@ -61,8 +60,6 @@ export default function App() {
   const [toast, setToast] = useState<ToastValue>(null);
   const [busy, setBusy] = useState(false);
   const [locating, setLocating] = useState(false);
-  const [payingId, setPayingId] = useState<string | null>(null);
-  const [stripeCheckout, setStripeCheckout] = useState<StripeCheckoutSession | null>(null);
   const [authMode, setAuthMode] = useState<"login" | "register">("login");
   const [authOpen, setAuthOpen] = useState(false);
   const [nearby, setNearby] = useState(false);
@@ -316,7 +313,7 @@ export default function App() {
   function logout() {
     localStorage.removeItem("foodsave_token");
     setAuthenticated(false);setProfile(null);setListings([]);setOrders([]);setMyListings([]);setBusiness(null);
-    setStripeCheckout(null);setQr(null);setDialog(null);setImpact(null);setImpactError(null);setNearByOff();
+    setQr(null);setDialog(null);setImpact(null);setImpactError(null);setNearByOff();
     history.replaceState({}, "", "/");setRoute(null);
   }
   function setNearByOff() {setNearby(false);setCoords(null);}
@@ -364,24 +361,18 @@ export default function App() {
       setToast({type:"success",text:"Заказ создан. Теперь его можно оплатить."});
     }catch(error){setToast({type:"error",text:errText(error,"Не удалось забронировать")});}
   }
-  async function pay(order:Order) {
-    if (payingId) return;
-    setPayingId(order.id);
-    try {
-      const session = await api.startStripeCheckout(order.id);
-      if (confirmedPayment(session.status)) {
-        await refresh();
-        setToast({type:"success",text:"Заказ уже оплачен. QR доступен в заказе."});
-        return;
-      }
-      if (session.status !== "PENDING" || !session.clientSecret) {
-        throw new Error("Stripe не вернул активную платёжную сессию");
-      }
-      setSelectedOrder(order);
-      setStripeCheckout(session);
-      setDialog("stripePayment");
-    } catch(error) {setToast({type:"error",text:errText(error,"Не удалось открыть Stripe Checkout")});}
-    finally {setPayingId(null);}
+  function pay(order:Order) {
+    setSelectedOrder(order);
+    setDialog("stripePayment");
+  }
+  async function startStripeCheckout(orderId: string, bonusesToApply: number | null) {
+    return api.startStripeCheckout(orderId, bonusesToApply);
+  }
+  function paymentAlreadyComplete() {
+    setDialog(null);
+    setSelectedOrder(null);
+    void refresh();
+    setToast({type:"success",text:"Заказ уже оплачен. QR доступен в заказе."});
   }
   async function showOrderQr(order:Order){
     try {const orderQr=await api.getOrderQr(order.id);setQr({fsId:order.fsId,qrData:orderQr.qrData});setSelectedOrder(order);setDialog("qr");}
@@ -501,7 +492,7 @@ export default function App() {
     </div></header>
     <main key={activeRoute} className="page-transition">
       {!isBusiness&&activeRoute==="/discover"&&<DiscoverPage city={profile.city} listings={customerListings} hiddenUnknown={hiddenUnknown} nearby={nearby} coords={coords} locating={locating} onLocate={locate} onShowAll={()=>void showAllListings()} onOpen={listing=>{setSelected(listing);setDialog("order")}} onOrders={()=>navigate("/orders")}/>}
-      {!isBusiness&&activeRoute==="/orders"&&<OrdersPage profile={profile} orders={orders} paidIds={confirmedPaid} payingId={payingId} onPay={pay} onQr={showOrderQr} onReview={order=>{setSelectedOrder(order);setDialog("review")}} onCancel={cancelOrder} onDiscover={()=>navigate("/discover")} onImpact={loadImpact}/>}
+      {!isBusiness&&activeRoute==="/orders"&&<OrdersPage profile={profile} orders={orders} paidIds={confirmedPaid} onPay={pay} onQr={showOrderQr} onReview={order=>{setSelectedOrder(order);setDialog("review")}} onCancel={cancelOrder} onDiscover={()=>navigate("/discover")} onImpact={loadImpact}/>}
       {isAdmin&&<AdminPage adminId={profile.id} onToast={setToast}/>}
       {isBusiness&&activeRoute==="/business/apply"&&<BusinessApplyPage business={business} city={profile.city} onSubmit={saveBusiness} onBack={()=>navigate("/business")}/>}
       {isBusiness&&activeRoute==="/business"&&<BusinessPage business={business} listings={myListings} rating={rating} reviewCount={reviews.length} onProfile={()=>navigate("/business/apply")} onCreate={()=>{setSelected(null);setDialog("listing")}} onEdit={listing=>{setSelected(listing);setDialog("listing")}} onCancel={cancelListing} onScanner={()=>setDialog("scanner")}/>}
@@ -513,7 +504,7 @@ export default function App() {
     {dialog==="listing"&&isBusiness&&<ListingModal existing={selected} close={()=>{setSelected(null);setDialog(null);}} submit={saveListing}/>}
     {dialog==="order"&&!isBusiness&&selected&&<OrderModal listing={selected} close={()=>setDialog(null)} submit={createOrder}/>}
     {dialog==="qr"&&qr&&<QrModal qr={qr.qrData} close={()=>setDialog(null)}/>}
-    {dialog==="stripePayment"&&selectedOrder&&stripeCheckout?.clientSecret&&<StripeCheckoutModal order={selectedOrder} clientSecret={stripeCheckout.clientSecret} onClose={()=>{setDialog(null);setStripeCheckout(null);}}/>}
+    {dialog==="stripePayment"&&selectedOrder&&<StripeCheckoutModal order={selectedOrder} foodPoints={profile.foodPoints??0} onStartCheckout={startStripeCheckout} onPaid={paymentAlreadyComplete} onClose={()=>{setDialog(null);setSelectedOrder(null);}}/>}
     {dialog==="review"&&selectedOrder&&<ReviewModal order={selectedOrder} close={()=>setDialog(null)} submit={review}/>}
     {dialog==="impact"&&<ImpactModal
       data={impact}

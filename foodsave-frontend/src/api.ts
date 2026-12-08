@@ -346,8 +346,14 @@ export const api = {
      PAYMENT
      ========================================================= */
 
-  startStripeCheckout: (orderId: string) =>
-    request<StripeCheckoutSession>(`/payments/${orderId}/stripe/checkout-session`, {method:"POST"}),
+  startStripeCheckout: (orderId: string, bonusesToApply: number | null) =>
+    request<StripeCheckoutSession>(`/payments/${orderId}/stripe/checkout-session`, {
+      method: "POST",
+      body: JSON.stringify({
+        useMaximumBonuses: bonusesToApply === null,
+        bonusesToApply
+      })
+    }),
   getPaymentStatus: (orderId: string) =>
     request<Payment>(`/payments/${orderId}`),
 
