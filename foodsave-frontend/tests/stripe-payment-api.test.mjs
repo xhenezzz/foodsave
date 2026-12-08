@@ -8,23 +8,54 @@ test('startStripeCheckout requests an embedded Stripe session for the authentica
   const calls = [];
   globalThis.localStorage = { getItem: () => 'fake-test-jwt' };
   globalThis.fetch = async (url, opts) => {
-    calls.push({ url: String(url), method: opts.method, auth: opts.headers.get('Authorization') });
+    calls.push({
+      url: String(url), method: opts.method, auth: opts.headers.get('Authorization'),
+      body: opts.body
+    });
     return new Response(JSON.stringify({
       paymentId: 'pay-1', orderId: 'ord-1', amount: 1200,
       currency: 'KZT', status: 'PENDING', clientSecret: 'cs_test_secret_for_test_only'
     }), { status: 200 });
   };
   try {
-    const session = await api.startStripeCheckout('ord-1');
+    const session = await api.startStripeCheckout('ord-1', 400);
     assert.equal(session.status, 'PENDING');
     assert.equal(session.currency, 'KZT');
     assert.equal(session.clientSecret, 'cs_test_secret_for_test_only');
     assert.equal(calls[0].url, 'http://localhost:8081/api/payments/ord-1/stripe/checkout-session');
     assert.equal(calls[0].method, 'POST');
     assert.equal(calls[0].auth, 'Bearer fake-test-jwt');
+    assert.deepEqual(JSON.parse(calls[0].body), {
+      useMaximumBonuses: false,
+      bonusesToApply: 400
+    });
   } finally {
     globalThis.fetch = originalFetch;
     globalThis.localStorage = originalStorage;
+  }
+});
+
+test('startStripeCheckout sends null when the user asks to redeem the maximum allowed bonuses', async () => {
+  const previousFetch = globalThis.fetch;
+  const previousStorage = globalThis.localStorage;
+  globalThis.localStorage = { getItem: () => 'fake-test-jwt' };
+  let request;
+  globalThis.fetch = async (_url, opts) => {
+    request = JSON.parse(opts.body);
+    return new Response(JSON.stringify({
+      paymentId: 'pay-1', orderId: 'ord-1', amount: 1500,
+      currency: 'KZT', status: 'PENDING', clientSecret: 'cs_test_secret_for_test_only'
+    }), { status: 200 });
+  };
+  try {
+    await api.startStripeCheckout('ord-1', null);
+    assert.deepEqual(request, {
+      useMaximumBonuses: true,
+      bonusesToApply: null
+    });
+  } finally {
+    globalThis.fetch = previousFetch;
+    globalThis.localStorage = previousStorage;
   }
 });
 

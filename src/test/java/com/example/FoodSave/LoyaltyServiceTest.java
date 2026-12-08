@@ -162,4 +162,21 @@ class LoyaltyServiceTest {
                 result.reputationLevel()
         );
     }
+
+    @Test
+    void shouldCalculateBonusRedemptionPercentageFromReputationLevel() {
+        assertEquals(0, loyaltyService.calculateBonusRedemptionPercentage(user));
+
+        user.setCompletedOrders(4);
+        user.setNoShowCount(1);
+        assertEquals(35, loyaltyService.calculateBonusRedemptionPercentage(user));
+
+        user.setCompletedOrders(10);
+        user.setNoShowCount(1);
+        assertEquals(50, loyaltyService.calculateBonusRedemptionPercentage(user));
+
+        user.setCompletedOrders(25);
+        user.setNoShowCount(0);
+        assertEquals(90, loyaltyService.calculateBonusRedemptionPercentage(user));
+    }
 }

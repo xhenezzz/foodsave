@@ -3,7 +3,10 @@ package com.example.FoodSave.payment.service;
 import com.example.FoodSave.auth.cfg.CurrentUser;
 import com.example.FoodSave.auth.cfg.UserPrincipal;
 import com.example.FoodSave.auth.entity.Role;
+import com.example.FoodSave.auth.entity.User;
+import com.example.FoodSave.auth.repo.UserRepository;
 import com.example.FoodSave.foodlisting.service.ListingRules;
+import com.example.FoodSave.loyalty.LoyaltyService;
 import com.example.FoodSave.order.entity.Order;
 import com.example.FoodSave.order.entity.OrderStatus;
 import com.example.FoodSave.order.repository.OrderRepository;
@@ -49,7 +52,9 @@ public class StripePaymentService {
 
     private final PaymentRepository paymentRepository;
     private final OrderRepository orderRepository;
+    private final UserRepository userRepository;
     private final ObjectMapper objectMapper;
+    private final LoyaltyService loyaltyService;
 
     @Value("${foodsave.payments.stripe.secret-key:}")
     private String secretKey;
@@ -64,39 +69,54 @@ public class StripePaymentService {
     private String frontendUrl;
 
     @Transactional
-    public StripeCheckoutSessionResponse startCheckout(UUID orderId) {
+    public StripeCheckoutSessionResponse startCheckout(UUID orderId, Integer requestedBonusPoints) {
         configureStripe();
         Order order = ownedCustomerOrder(orderId);
         validatePayable(order);
+        if (requestedBonusPoints != null && requestedBonusPoints < 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Количество бонусов для оплаты заказа не может быть отрицательным");
+        }
 
         String currency = configuredCurrency.trim().toLowerCase(Locale.ROOT);
         if (!"kzt".equals(currency)) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                     "FoodSave хранит цены в KZT. Не меняй STRIPE_CURRENCY без отдельной конвертации цен.");
         }
-        long amountMinor = toMinorUnits(order.getTotalPrice());
-        if (amountMinor <= 0) {
+        if (toMinorUnits(order.getTotalPrice()) <= 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Сумма заказа должна быть больше нуля");
         }
 
+        User user = userRepository.findByIdForUpdate(order.getUser().getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Пользователь не найден"));
         Payment payment = paymentRepository.findByOrderId(orderId).orElse(null);
         if (payment != null && payment.getStatus() == PaymentStatus.SUCCESS) {
             return toCheckoutResponse(payment, null);
         }
 
+        Long otherPendingBonusPoints = paymentRepository.sumReservedBonusPointsByUserIdExcludingOrder(
+                user.getId(), orderId);
+        int availableBonusPoints = (int) Math.max(0L,
+                (long) orZero(user.getFoodPoints()) - (otherPendingBonusPoints == null ? 0 : otherPendingBonusPoints));
+        int bonusPoints = bonusesToApply(user, order.getTotalPrice(), requestedBonusPoints, availableBonusPoints);
+
         if (payment != null && payment.getStatus() == PaymentStatus.PENDING
                 && payment.getStripeCheckoutSessionId() != null) {
             try {
                 Session existingSession = Session.retrieve(payment.getStripeCheckoutSessionId());
-                if ("open".equals(existingSession.getStatus())
-                        && existingSession.getClientSecret() != null) {
-                    return toCheckoutResponse(payment, existingSession.getClientSecret());
-                }
                 if ("complete".equals(existingSession.getStatus())
                         && "paid".equals(existingSession.getPaymentStatus())) {
                     applySuccessfulSession(existingSession);
                     Payment refreshed = paymentRepository.findByOrderId(orderId).orElse(payment);
                     return toCheckoutResponse(refreshed, null);
+                }
+                if ("open".equals(existingSession.getStatus())) {
+                    if (payment.getBonusPoints() != null
+                            && payment.getBonusPoints() == bonusPoints
+                            && existingSession.getClientSecret() != null) {
+                        return toCheckoutResponse(payment, existingSession.getClientSecret());
+                    }
+                    existingSession.expire();
                 }
                 payment.setStatus(PaymentStatus.FAILED);
             } catch (StripeException exception) {
@@ -106,11 +126,20 @@ public class StripePaymentService {
             }
         }
 
+        BigDecimal paymentAmount = order.getTotalPrice().subtract(BigDecimal.valueOf(bonusPoints));
+        if (paymentAmount.signum() <= 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Сумма оплаты через Stripe должна быть больше нуля");
+        }
+        long amountMinor = toMinorUnits(paymentAmount);
+
         if (payment == null) {
             payment = new Payment();
             payment.setOrder(order);
         }
-        payment.setAmount(order.getTotalPrice());
+
+        payment.setAmount(paymentAmount);
+        payment.setBonusPoints(bonusPoints);
         payment.setCurrency(currency.toUpperCase(Locale.ROOT));
         payment.setStatus(PaymentStatus.PENDING);
         payment.setCreatedAt(almatyNow());
@@ -253,6 +282,10 @@ public class StripePaymentService {
                     && now.isBefore(order.getExpiresAt()) && now.isBefore(order.getPickupEnd())) {
                 continue;
             }
+            if (order != null) {
+                userRepository.findByIdForUpdate(order.getUser().getId())
+                        .orElseThrow(() -> new IllegalStateException("User for pending payment was not found"));
+            }
             Payment payment = paymentRepository.findByStripeCheckoutSessionIdForUpdate(
                     candidate.getStripeCheckoutSessionId()).orElse(null);
             if (payment == null || payment.getStatus() != PaymentStatus.PENDING) continue;
@@ -277,6 +310,8 @@ public class StripePaymentService {
                         "Payment row for Stripe session " + session.getId() + " is not committed yet"));
         Order order = orderRepository.findByIdForUpdate(paymentSnapshot.getOrder().getId())
                 .orElseThrow(() -> new IllegalStateException("Order for Stripe payment was not found"));
+        User user = userRepository.findByIdForUpdate(order.getUser().getId())
+                .orElseThrow(() -> new IllegalStateException("User for Stripe payment was not found"));
         Payment payment = paymentRepository.findByStripeCheckoutSessionIdForUpdate(session.getId())
                 .orElseThrow(() -> new IllegalStateException(
                         "Payment row for Stripe session " + session.getId() + " disappeared"));
@@ -291,12 +326,14 @@ public class StripePaymentService {
                 && almatyNow().isBefore(order.getPickupEnd())
                 && order.getListing().getExpiresAt().isAfter(almatyNow())
                 && ListingRules.safeForPickup(order.getListing().getProductExpiresAt(), almatyNow());
+        boolean bonusBalanceMatches = orZero(user.getFoodPoints()) >= orZero(payment.getBonusPoints());
 
-        if (!amountMatches || !currencyMatches || !orderStillPayable) {
+        if (!amountMatches || !currencyMatches || !orderStillPayable || !bonusBalanceMatches) {
             refundAndFail(session, payment, order.getId());
             return;
         }
 
+        loyaltyService.subtractPoints(user, orZero(payment.getBonusPoints()));
         payment.setStripePaymentIntentId(session.getPaymentIntent());
         payment.setStatus(PaymentStatus.SUCCESS);
         paymentRepository.save(payment);
@@ -404,5 +441,25 @@ public class StripePaymentService {
 
     private LocalDateTime almatyNow() {
         return LocalDateTime.now(ZoneId.of("Asia/Almaty"));
+    }
+
+    int bonusesToApply(User user, BigDecimal orderTotal, Integer requestedBonusPoints, int availableBonusPoints) {
+        int redemptionPercentage = loyaltyService.calculateBonusRedemptionPercentage(user);
+        BigDecimal levelLimit = orderTotal
+                .multiply(BigDecimal.valueOf(redemptionPercentage))
+                .divide(BigDecimal.valueOf(100), 0, RoundingMode.DOWN);
+        int maximumAllowed = levelLimit.min(BigDecimal.valueOf(availableBonusPoints)).intValueExact();
+        if (requestedBonusPoints == null) {
+            return maximumAllowed;
+        }
+        if (requestedBonusPoints > maximumAllowed) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Можно применить не больше " + maximumAllowed + " бонусов");
+        }
+        return requestedBonusPoints;
+    }
+
+    private int orZero(Integer value) {
+        return value == null ? 0 : value;
     }
 }

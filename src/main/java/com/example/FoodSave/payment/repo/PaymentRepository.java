@@ -17,6 +17,18 @@ public interface PaymentRepository extends JpaRepository<Payment, UUID> {
 
     Optional<Payment> findByOrderId(UUID orderId);
 
+    @Query(value = """
+            SELECT COALESCE(SUM(p.bonus_points), 0)
+            FROM payments p
+            JOIN orders o ON o.id = p.order_id
+            WHERE o.user_id = :userId
+              AND o.id <> :orderId
+              AND p.status = 'PENDING'
+            """, nativeQuery = true)
+    Long sumReservedBonusPointsByUserIdExcludingOrder(
+            @Param("userId") UUID userId,
+            @Param("orderId") UUID orderId);
+
     boolean existsByOrderIdAndStatus(UUID orderId, PaymentStatus status);
 
     Optional<Payment> findByStripeCheckoutSessionId(String sessionId);
