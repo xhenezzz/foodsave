@@ -3,7 +3,9 @@ package com.example.FoodSave.payment.service;
 import com.example.FoodSave.auth.cfg.UserPrincipal;
 import com.example.FoodSave.auth.entity.Role;
 import com.example.FoodSave.auth.entity.User;
+import com.example.FoodSave.auth.repo.UserRepository;
 import com.example.FoodSave.foodlisting.entity.FoodListing;
+import com.example.FoodSave.loyalty.LoyaltyService;
 import com.example.FoodSave.order.entity.Order;
 import com.example.FoodSave.order.entity.OrderStatus;
 import com.example.FoodSave.order.repository.OrderRepository;
@@ -33,8 +35,10 @@ import static org.mockito.Mockito.*;
 class PaymentServiceTest {
     private final PaymentRepository payments = mock(PaymentRepository.class);
     private final OrderRepository orders = mock(OrderRepository.class);
+    private final UserRepository users = mock(UserRepository.class);
+    private final LoyaltyService loyalty = mock(LoyaltyService.class);
     private final StripePaymentService service =
-            new StripePaymentService(payments, orders, new ObjectMapper());
+            new StripePaymentService(payments, orders, users, new ObjectMapper(), loyalty);
     private final UUID orderId = UUID.randomUUID();
     private User customer;
     private Order order;
@@ -48,7 +52,9 @@ class PaymentServiceTest {
         customer = new User();
         customer.setId(UUID.randomUUID());
         customer.setRole(Role.CUSTOMER);
+        customer.setFoodPoints(100);
         authenticate(customer);
+        when(users.findByIdForUpdate(customer.getId())).thenReturn(Optional.of(customer));
 
         FoodListing listing = new FoodListing();
         LocalDateTime future = LocalDateTime.now(ZoneId.of("Asia/Almaty")).plusHours(3);
@@ -73,7 +79,7 @@ class PaymentServiceTest {
     @Test
     void checkoutFailsClearlyWhenStripeIsNotConfigured() {
         ReflectionTestUtils.setField(service, "secretKey", "");
-        var error = assertThrows(ResponseStatusException.class, () -> service.startCheckout(orderId));
+        var error = assertThrows(ResponseStatusException.class, () -> service.startCheckout(orderId, 0));
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE, error.getStatusCode());
         verifyNoInteractions(payments);
     }
@@ -83,7 +89,7 @@ class PaymentServiceTest {
         User other = new User();
         other.setId(UUID.randomUUID());
         order.setUser(other);
-        var error = assertThrows(ResponseStatusException.class, () -> service.startCheckout(orderId));
+        var error = assertThrows(ResponseStatusException.class, () -> service.startCheckout(orderId, 0));
         assertEquals(HttpStatus.FORBIDDEN, error.getStatusCode());
         verifyNoInteractions(payments);
     }
@@ -94,14 +100,14 @@ class PaymentServiceTest {
         business.setId(UUID.randomUUID());
         business.setRole(Role.BUSINESS);
         authenticate(business);
-        var error = assertThrows(ResponseStatusException.class, () -> service.startCheckout(orderId));
+        var error = assertThrows(ResponseStatusException.class, () -> service.startCheckout(orderId, 0));
         assertEquals(HttpStatus.FORBIDDEN, error.getStatusCode());
     }
 
     @Test
     void refusesExpiredOrder() {
         order.setExpiresAt(LocalDateTime.now(ZoneId.of("Asia/Almaty")).minusMinutes(1));
-        var error = assertThrows(ResponseStatusException.class, () -> service.startCheckout(orderId));
+        var error = assertThrows(ResponseStatusException.class, () -> service.startCheckout(orderId, 0));
         assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
         verifyNoInteractions(payments);
     }
@@ -109,7 +115,7 @@ class PaymentServiceTest {
     @Test
     void refusesCancelledOrder() {
         order.setStatus(OrderStatus.CANCELLED);
-        var error = assertThrows(ResponseStatusException.class, () -> service.startCheckout(orderId));
+        var error = assertThrows(ResponseStatusException.class, () -> service.startCheckout(orderId, 0));
         assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
     }
 
@@ -117,10 +123,41 @@ class PaymentServiceTest {
     void alreadyPaidOrderIsReturnedWithoutNewSession() {
         Payment payment = payment(PaymentStatus.SUCCESS);
         when(payments.findByOrderId(orderId)).thenReturn(Optional.of(payment));
-        var response = service.startCheckout(orderId);
+        var response = service.startCheckout(orderId, 0);
         assertEquals(PaymentStatus.SUCCESS, response.status());
         assertNull(response.clientSecret());
         verify(payments, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void refusesBonusRedemptionAboveBalanceAndLevelLimit() {
+        customer.setFoodPoints(2000);
+        when(payments.sumReservedBonusPointsByUserIdExcludingOrder(customer.getId(), orderId)).thenReturn(0L);
+        when(loyalty.calculateBonusRedemptionPercentage(customer)).thenReturn(50);
+
+        var error = assertThrows(ResponseStatusException.class,
+                () -> service.startCheckout(orderId, 1251));
+
+        assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
+        assertTrue(error.getReason().contains("не больше 1250"));
+        verify(payments, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void rejectsNegativeBonusRedemption() {
+        var error = assertThrows(ResponseStatusException.class,
+                () -> service.startCheckout(orderId, -1));
+
+        assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
+        verify(users, never()).findByIdForUpdate(any());
+    }
+
+    @Test
+    void maximumBonusRedemptionUsesTheSmallerOfBalanceAndLevelLimit() {
+        when(loyalty.calculateBonusRedemptionPercentage(customer)).thenReturn(50);
+
+        assertEquals(1250, service.bonusesToApply(customer, order.getTotalPrice(), null, 2000));
+        assertEquals(100, service.bonusesToApply(customer, order.getTotalPrice(), null, 100));
     }
 
     @Test

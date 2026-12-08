@@ -89,6 +89,15 @@ public class LoyaltyService {
         return ReputationLevel.NEW;
     }
 
+    public int calculateBonusRedemptionPercentage(User user) {
+        return switch (getReputation(user).reputationLevel()) {
+            case GOLD -> 90;
+            case SILVER -> 50;
+            case BRONZE -> 35;
+            case NEW, NEEDS_IMPROVEMENT -> 0;
+        };
+    }
+
     private int orZero(Integer value) {
         return value == null ? 0 : value;
     }
