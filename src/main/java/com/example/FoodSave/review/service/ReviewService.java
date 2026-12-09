@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -123,6 +124,11 @@ public class ReviewService {
         return reviews.stream()
                 .map(this::toResponse)
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<UUID> getMyReviewedOrderIds() {
+        return reviewRepository.findOrderIdsByUserId(CurrentUser.get().getId());
     }
 
     @Transactional(readOnly = true)

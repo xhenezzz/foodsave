@@ -18,6 +18,7 @@ import com.example.FoodSave.payment.repo.PaymentRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.stripe.Stripe;
+import com.stripe.exception.InvalidRequestException;
 import com.stripe.exception.StripeException;
 import com.stripe.model.Event;
 import com.stripe.model.Refund;
@@ -190,7 +191,7 @@ public class StripePaymentService {
             return toCheckoutResponse(payment, session.getClientSecret());
         } catch (StripeException exception) {
             log.error("Stripe Checkout Session creation failed for order {}", orderId, exception);
-            throw stripeUnavailable(exception);
+            throw checkoutSessionCreationError(exception);
         }
     }
 
@@ -200,6 +201,24 @@ public class StripePaymentService {
         Payment payment = paymentRepository.findByOrderId(order.getId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                         "Платёж для этого заказа ещё не создан"));
+        if (payment.getStatus() == PaymentStatus.PENDING
+                && payment.getStripeCheckoutSessionId() != null) {
+            configureStripe();
+            try {
+                Session session = Session.retrieve(payment.getStripeCheckoutSessionId());
+                if ("complete".equals(session.getStatus()) && "paid".equals(session.getPaymentStatus())) {
+                    applySuccessfulSession(session);
+                    payment = paymentRepository.findByOrderId(order.getId()).orElse(payment);
+                } else if ("expired".equals(session.getStatus())) {
+                    markSessionFailed(session.getId());
+                    payment = paymentRepository.findByOrderId(order.getId()).orElse(payment);
+                }
+            } catch (StripeException exception) {
+                log.error("Unable to reconcile Stripe Checkout Session {}",
+                        payment.getStripeCheckoutSessionId(), exception);
+                throw stripeUnavailable(exception);
+            }
+        }
         return toPaymentResponse(payment);
     }
 
@@ -406,6 +425,18 @@ public class StripePaymentService {
     private ResponseStatusException stripeUnavailable(StripeException exception) {
         return new ResponseStatusException(HttpStatus.BAD_GATEWAY,
                 "Stripe временно не смог обработать платёж. Попробуй ещё раз.", exception);
+    }
+
+    ResponseStatusException checkoutSessionCreationError(StripeException exception) {
+        String message = exception.getMessage();
+        if (exception instanceof InvalidRequestException && message != null
+                && message.toLowerCase(Locale.ROOT).contains("must convert to at least 50 cents")) {
+            return new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Сумма заказа слишком мала для Stripe: минимальный платёж — эквивалент 0,50 USD. "
+                            + "Если сумма заказа ниже минимума, оплата картой для него недоступна.",
+                    exception);
+        }
+        return stripeUnavailable(exception);
     }
 
     private LocalDateTime almatyNow() {
