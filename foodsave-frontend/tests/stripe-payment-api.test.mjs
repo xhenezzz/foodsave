@@ -50,3 +50,23 @@ test('getPaymentStatus reads server-side payment state after returning from Stri
     globalThis.localStorage = previousStorage;
   }
 });
+
+test('getMyReviewedOrderIds loads the customer reviews persisted by order ID', async () => {
+  const previousFetch = globalThis.fetch;
+  const previousStorage = globalThis.localStorage;
+  globalThis.localStorage = { getItem: () => 'fake-test-jwt' };
+  let request;
+  globalThis.fetch = async (url, opts) => {
+    request = { url: String(url), method: opts.method };
+    return new Response(JSON.stringify(['order-reviewed-1']), { status: 200 });
+  };
+  try {
+    const result = await api.getMyReviewedOrderIds();
+    assert.deepEqual(result, ['order-reviewed-1']);
+    assert.equal(request.url, 'http://localhost:8081/api/reviews/my/order-ids');
+    assert.equal(request.method, undefined);
+  } finally {
+    globalThis.fetch = previousFetch;
+    globalThis.localStorage = previousStorage;
+  }
+});

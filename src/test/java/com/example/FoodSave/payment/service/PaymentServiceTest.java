@@ -11,6 +11,7 @@ import com.example.FoodSave.payment.entity.Payment;
 import com.example.FoodSave.payment.entity.PaymentStatus;
 import com.example.FoodSave.payment.repo.PaymentRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.stripe.exception.InvalidRequestException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -134,6 +135,18 @@ class PaymentServiceTest {
         when(payments.findByOrderId(orderId)).thenReturn(Optional.empty());
         var error = assertThrows(ResponseStatusException.class, () -> service.getPaymentStatus(orderId));
         assertEquals(HttpStatus.NOT_FOUND, error.getStatusCode());
+    }
+
+    @Test
+    void reportsStripeMinimumAmountAsClientError() {
+        var stripeError = new InvalidRequestException(
+                "The Checkout Session's total amount must convert to at least 50 cents.",
+                "amount", "req_test", "invalid_request_error", 400, null);
+
+        var error = service.checkoutSessionCreationError(stripeError);
+
+        assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
+        assertTrue(error.getReason().contains("эквивалент 0,50 USD"));
     }
 
     private void authenticate(User user) {

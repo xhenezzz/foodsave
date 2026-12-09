@@ -12,6 +12,9 @@ public interface ReviewRepository extends JpaRepository<Review, UUID> {
 
     boolean existsByOrderId(UUID orderId);
 
+    @Query("SELECT r.order.id FROM Review r WHERE r.user.id = :userId")
+    List<UUID> findOrderIdsByUserId(@Param("userId") UUID userId);
+
     List<Review> findByBusinessIdOrderByCreatedAtDesc(UUID businessId);
 
     @Query("""

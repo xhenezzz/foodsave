@@ -9,6 +9,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/reviews")
@@ -35,6 +36,13 @@ public class ReviewController {
         return ResponseEntity.ok(
                 reviewService.getMyReviews()
         );
+    }
+
+    // CUSTOMER — order IDs that already have a review
+    @GetMapping("/my/order-ids")
+    @PreAuthorize("hasRole('CUSTOMER')")
+    public ResponseEntity<List<UUID>> getMyReviewedOrderIds() {
+        return ResponseEntity.ok(reviewService.getMyReviewedOrderIds());
     }
 
     // BUSINESS — посмотреть рейтинг своего бизнеса

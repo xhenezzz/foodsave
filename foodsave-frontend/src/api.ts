@@ -378,6 +378,8 @@ export const api = {
   getMyReviews: () =>
     request<Review[]>("/reviews/my"),
 
+  getMyReviewedOrderIds: () =>
+    request<string[]>("/reviews/my/order-ids"),
 
   getMyRating: () =>
     request<number>("/reviews/my/rating"),

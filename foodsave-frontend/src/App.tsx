@@ -45,6 +45,7 @@ export default function App() {
   const [listings, setListings] = useState<Listing[]>([]);
   const [myListings, setMyListings] = useState<Listing[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
+  const [reviewedOrderIds, setReviewedOrderIds] = useState<Set<string>>(() => new Set());
   const [business, setBusiness] = useState<BusinessProfile | null>(null);
   const [rating, setRating] = useState<number | null>(null);
   const [reviews, setReviews] = useState<Review[]>([]);
@@ -119,7 +120,7 @@ export default function App() {
       setProfile(person);
       if (person.role === "ADMIN") {
         // The admin panel loads its own data from /api/admin/*.
-        setListings([]); setOrders([]); setBusiness(null); setMyListings([]); setReviews([]); setRating(null);
+        setListings([]); setOrders([]); setReviewedOrderIds(new Set()); setBusiness(null); setMyListings([]); setReviews([]); setRating(null);
       } else if (person.role === "BUSINESS") {
         // Никогда не используем публичный /listings для кабинета бизнеса.
         const [biz, mine, userRating, userReviews] = await Promise.all([
@@ -137,16 +138,19 @@ export default function App() {
         setReviews(userReviews);
         setListings([]);
         setOrders([]);
+        setReviewedOrderIds(new Set());
       } else {
         const validNearby = nearby && coords && coordinatesCity(coords.lat, coords.lon) === person.city;
         if (nearby && !validNearby) setNearByOff();
-        const [all, myOrders] = await Promise.all([
+        const [all, myOrders, reviewedIds] = await Promise.all([
           validNearby && coords
             ? api.getNearbyListings(coords.lat, coords.lon, 10, person.city) : api.getListings(person.city),
-          api.getMyOrders()
+          api.getMyOrders(),
+          api.getMyReviewedOrderIds()
         ]);
         setListings(all);
         setOrders(myOrders);
+        setReviewedOrderIds(new Set(reviewedIds));
         setBusiness(null);
         setMyListings([]);
         setReviews([]);
@@ -316,6 +320,7 @@ export default function App() {
   function logout() {
     localStorage.removeItem("foodsave_token");
     setAuthenticated(false);setProfile(null);setListings([]);setOrders([]);setMyListings([]);setBusiness(null);
+    setReviewedOrderIds(new Set());
     setStripeCheckout(null);setQr(null);setDialog(null);setImpact(null);setImpactError(null);setNearByOff();
     history.replaceState({}, "", "/");setRoute(null);
   }
@@ -416,7 +421,13 @@ export default function App() {
     }
   }
   async function review(order:Order,ratingValue:number,comment:string) {
-    try {await api.createReview({orderId:order.id,rating:ratingValue,comment});setDialog(null);await refresh();setToast({type:"success",text:"Отзыв опубликован"});}
+    try {
+      await api.createReview({orderId:order.id,rating:ratingValue,comment});
+      setReviewedOrderIds(previous => new Set(previous).add(order.id));
+      setDialog(null);
+      await refresh();
+      setToast({type:"success",text:"Отзыв опубликован"});
+    }
     catch(error){setToast({type:"error",text:errText(error,"Не удалось отправить отзыв")});}
   }
   async function saveListing(data:ListingFormData,photos:File[]) {
@@ -501,7 +512,7 @@ export default function App() {
     </div></header>
     <main key={activeRoute} className="page-transition">
       {!isBusiness&&activeRoute==="/discover"&&<DiscoverPage city={profile.city} listings={customerListings} hiddenUnknown={hiddenUnknown} nearby={nearby} coords={coords} locating={locating} onLocate={locate} onShowAll={()=>void showAllListings()} onOpen={listing=>{setSelected(listing);setDialog("order")}} onOrders={()=>navigate("/orders")}/>}
-      {!isBusiness&&activeRoute==="/orders"&&<OrdersPage profile={profile} orders={orders} paidIds={confirmedPaid} payingId={payingId} onPay={pay} onQr={showOrderQr} onReview={order=>{setSelectedOrder(order);setDialog("review")}} onCancel={cancelOrder} onDiscover={()=>navigate("/discover")} onImpact={loadImpact}/>}
+      {!isBusiness&&activeRoute==="/orders"&&<OrdersPage profile={profile} orders={orders} paidIds={confirmedPaid} payingId={payingId} reviewedOrderIds={reviewedOrderIds} onPay={pay} onQr={showOrderQr} onReview={order=>{setSelectedOrder(order);setDialog("review")}} onCancel={cancelOrder} onDiscover={()=>navigate("/discover")} onImpact={loadImpact}/>}
       {isAdmin&&<AdminPage adminId={profile.id} onToast={setToast}/>}
       {isBusiness&&activeRoute==="/business/apply"&&<BusinessApplyPage business={business} city={profile.city} onSubmit={saveBusiness} onBack={()=>navigate("/business")}/>}
       {isBusiness&&activeRoute==="/business"&&<BusinessPage business={business} listings={myListings} rating={rating} reviewCount={reviews.length} onProfile={()=>navigate("/business/apply")} onCreate={()=>{setSelected(null);setDialog("listing")}} onEdit={listing=>{setSelected(listing);setDialog("listing")}} onCancel={cancelListing} onScanner={()=>setDialog("scanner")}/>}
