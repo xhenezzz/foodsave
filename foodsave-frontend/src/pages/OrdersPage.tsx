@@ -8,7 +8,6 @@ type Props = {
   profile: Profile;
   orders: Order[];
   paidIds: ReadonlySet<string>;
-  payingId: string | null;
   reviewedOrderIds: ReadonlySet<string>;
   onPay: (order:Order) => void;
   onQr: (order:Order) => void;
@@ -19,7 +18,7 @@ type Props = {
 };
 
 const statusText: Record<string, string> = {RESERVED:"Забронирован",COMPLETED:"Завершён",CANCELLED:"Отменён",EXPIRED:"Истёк",NO_SHOW:"Не забран"};
-export function OrdersPage({profile,orders,paidIds,payingId,reviewedOrderIds,onPay,onQr,onReview,onCancel,onDiscover,onImpact}:Props) {
+export function OrdersPage({profile,orders,paidIds,reviewedOrderIds,onPay,onQr,onReview,onCancel,onDiscover,onImpact}:Props) {
   const active=orders.filter(o=>o.status==="RESERVED");
   const completed=orders.filter(o=>o.status==="COMPLETED");
   return <section className="section container orders-page">
@@ -36,7 +35,7 @@ export function OrdersPage({profile,orders,paidIds,payingId,reviewedOrderIds,onP
           <div className="order-card-pickup"><Clock3 size={14}/> Получение: {dt(o.pickupStart)} — {time(o.pickupEnd)}</div>
           {reserved&&<div className={paid?"payment-label paid":"payment-label unpaid"}>{paid?<><CheckCircle2 size={15}/> Оплачено</>:<><CreditCard size={15}/> Ожидает оплаты</>}</div>}
           <div className="order-card-buttons">
-            {reserved&&!paid&&<button className="primary-btn small-action" disabled={payingId===o.id} onClick={()=>onPay(o)}><CreditCard size={15}/>{payingId===o.id?"Открываем оплату…":"Оплатить"}</button>}
+            {reserved&&!paid&&<button className="primary-btn small-action" onClick={()=>onPay(o)}><CreditCard size={15}/> Оплатить</button>}
             {reserved&&paid&&<button className="primary-btn small-action" onClick={()=>onQr(o)}><QrCode size={15}/> Показать QR</button>}
             {reserved&&!paid&&<button className="ghost-btn small-action" onClick={()=>onCancel(o)}><XCircle size={15}/> Отменить</button>}
             {o.status==="COMPLETED"&&!reviewedOrderIds.has(o.id)&&<button className="ghost-btn small-action" onClick={()=>onReview(o)}><Star size={15}/> Оставить отзыв</button>}

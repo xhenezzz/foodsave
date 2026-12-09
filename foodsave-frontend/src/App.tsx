@@ -318,7 +318,7 @@ export default function App() {
     localStorage.removeItem("foodsave_token");
     setAuthenticated(false);setProfile(null);setListings([]);setOrders([]);setMyListings([]);setBusiness(null);
     setReviewedOrderIds(new Set());
-    setStripeCheckout(null);setQr(null);setDialog(null);setImpact(null);setImpactError(null);setNearByOff();
+    setQr(null);setDialog(null);setImpact(null);setImpactError(null);setNearByOff();
     history.replaceState({}, "", "/");setRoute(null);
   }
   function setNearByOff() {setNearby(false);setCoords(null);}
@@ -503,7 +503,7 @@ export default function App() {
     </div></header>
     <main key={activeRoute} className="page-transition">
       {!isBusiness&&activeRoute==="/discover"&&<DiscoverPage city={profile.city} listings={customerListings} hiddenUnknown={hiddenUnknown} nearby={nearby} coords={coords} locating={locating} onLocate={locate} onShowAll={()=>void showAllListings()} onOpen={listing=>{setSelected(listing);setDialog("order")}} onOrders={()=>navigate("/orders")}/>}
-      {!isBusiness&&activeRoute==="/orders"&&<OrdersPage profile={profile} orders={orders} paidIds={confirmedPaid} payingId={payingId} reviewedOrderIds={reviewedOrderIds} onPay={pay} onQr={showOrderQr} onReview={order=>{setSelectedOrder(order);setDialog("review")}} onCancel={cancelOrder} onDiscover={()=>navigate("/discover")} onImpact={loadImpact}/>}
+      {!isBusiness&&activeRoute==="/orders"&&<OrdersPage profile={profile} orders={orders} paidIds={confirmedPaid} reviewedOrderIds={reviewedOrderIds} onPay={pay} onQr={showOrderQr} onReview={order=>{setSelectedOrder(order);setDialog("review")}} onCancel={cancelOrder} onDiscover={()=>navigate("/discover")} onImpact={loadImpact}/>}
       {isAdmin&&<AdminPage adminId={profile.id} onToast={setToast}/>}
       {isBusiness&&activeRoute==="/business/apply"&&<BusinessApplyPage business={business} city={profile.city} onSubmit={saveBusiness} onBack={()=>navigate("/business")}/>}
       {isBusiness&&activeRoute==="/business"&&<BusinessPage business={business} listings={myListings} rating={rating} reviewCount={reviews.length} onProfile={()=>navigate("/business/apply")} onCreate={()=>{setSelected(null);setDialog("listing")}} onEdit={listing=>{setSelected(listing);setDialog("listing")}} onCancel={cancelListing} onScanner={()=>setDialog("scanner")}/>}
