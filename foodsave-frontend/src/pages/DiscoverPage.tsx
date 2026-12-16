@@ -1,4 +1,4 @@
-import { ArrowRight, LocateFixed, MapPin, RefreshCw, ShoppingBag, Leaf, Sparkles, SlidersHorizontal, Search, X } from "lucide-react";
+import { MapPin, RefreshCw, ShoppingBag, Sparkles, SlidersHorizontal, Search, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { City, FoodCategory, Listing } from "../types";
 import { CATEGORY_THEME, HowItWorks, themeStyle } from "../visuals";
@@ -8,6 +8,7 @@ import { cityName } from "../utils";
 import { Empty, ListingCard } from "../components";
 import { MapView } from "../MapView";
 import { PersonalPicksRow } from "../MlWidgets";
+import { ScrollShopExperience } from "../ScrollShopExperience";
 
 type Props = {
   city: City;
@@ -50,18 +51,7 @@ export function DiscoverPage({city,listings,hiddenUnknown,nearby,coords,locating
     : serverRated > 0 ? "Рейтинг из API; для части товаров используется резервный расчёт"
     : "Рейтинг рассчитывается локально до обновления backend";
   return <>
-    <section className="hero container discover-hero">
-      <div>
-        <span className="eyebrow"><Leaf size={15}/> FoodSave · {cityName(city)}</span>
-        <h1>Хорошая еда.<br/><em>Не пропадёт.</em></h1>
-        <p>Забирай свежие продукты с большими скидками, пока они не превратились в пищевые отходы.</p>
-        <div className="hero-actions">
-          <a className="primary-btn" href="#offers">Смотреть предложения <ArrowRight size={17}/></a>
-          <button className="ghost-btn" onClick={onLocate} disabled={locating}><LocateFixed size={17}/>{locating?"Определяем адрес…":"Рядом со мной"}</button>
-        </div>
-      </div>
-      <div className="hero-art" data-tilt><div className="hero-orb"/><div className="hero-food"><span>🥐</span></div><div className="floating f1"><Leaf size={16}/><b>−90%</b><small>выгодные предложения</small></div><div className="floating f2"><MapPin size={16}/><b>{cityName(city)}</b><small>только твой город</small></div></div>
-    </section>
+    <ScrollShopExperience city={city} listings={sorted} locating={locating} onLocate={onLocate} onOpen={onOpen}/>
     <section className="impact-strip"><div className="container stat-grid discover-stats"><div className="stat"><b>{listings.length}</b><span>доступных предложений</span></div><div className="stat"><b>{cityName(city)}</b><span>выбранный город</span></div><div className="stat"><b>QR</b><span>подтверждение получения</span></div><div className="stat"><b>FoodPoints</b><span>баллы за спасённую еду</span></div></div></section>
     <section id="offers" className="section container page-offers">
       <div className="heading"><div><span className="kicker">{nearby?"В радиусе 10 км":cityName(city)}</span><h2>Спасти сегодня</h2></div><div className="heading-actions"><button className="ghost-btn small" onClick={nearby?onShowAll:onLocate}><MapPin size={15}/>{nearby?"Весь мой город":"Показать рядом"}</button><button className="ghost-btn small" onClick={onOrders}><ShoppingBag size={15}/> Мои заказы</button></div></div>
