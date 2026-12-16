@@ -1,0 +1,72 @@
+.scroll-shop-experience{height:220vh;min-height:1450px;position:relative;margin:0}
+.shop-stage{height:calc(100vh - 78px);min-height:560px;position:sticky;top:78px;overflow:hidden;background:#e9f2e7;isolation:isolate;touch-action:pan-y;cursor:grab}
+.shop-stage.is-dragging{cursor:grabbing}
+.shop-canvas{position:absolute;inset:0;z-index:0}
+.shop-canvas canvas{display:block;width:100%;height:100%;touch-action:pan-y}
+.shop-scene-wash{position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(90deg,rgba(248,250,248,.96) 0%,rgba(248,250,248,.86) 26%,rgba(248,250,248,.34) 48%,rgba(248,250,248,0) 70%),linear-gradient(0deg,rgba(238,246,236,.35),transparent 27%)}
+.shop-copy{position:absolute;z-index:2;left:max(32px,calc((100% - 1220px)/2));top:45%;width:min(450px,40vw);transform:translateY(-50%);pointer-events:none}
+.shop-copy>*{pointer-events:auto}
+.shop-eyebrow{display:inline-flex;align-items:center;gap:7px;padding:8px 12px;border:1px solid #dfe9df;border-radius:99px;background:#ffffffd9;color:#2a7652;font-size:12px;font-weight:800;box-shadow:0 6px 18px #204a2d0b}
+.shop-step{display:block;margin-top:30px;color:#43805e;font-size:10px;font-weight:800;letter-spacing:1.55px}
+.shop-copy h1{font:800 clamp(44px,5.1vw,69px)/1.02 Manrope,system-ui,sans-serif;letter-spacing:-3.6px;color:#173b2a;margin:12px 0 16px}
+.shop-copy h1 em{font-style:normal;color:#278558}
+.shop-copy p{max-width:390px;margin:0 0 22px;color:#607267;font-size:15px;line-height:1.7}
+.shop-actions{display:flex;flex-wrap:wrap;gap:9px}
+.shop-actions .primary-btn,.shop-actions .ghost-btn{min-height:43px;padding-inline:14px;font-size:12px}
+.shop-drag-hint{display:flex;align-items:center;gap:8px;margin-top:25px;color:#6b8172;font-size:11px}
+.shop-stage-footer{position:absolute;z-index:2;left:max(32px,calc((100% - 1220px)/2));right:max(32px,calc((100% - 1220px)/2));bottom:22px;display:flex;justify-content:space-between;align-items:center;color:#718177;font-size:9px;font-weight:800;letter-spacing:1.1px;pointer-events:none}
+.shop-scroll-hint{display:inline-flex;align-items:center;gap:6px;letter-spacing:.25px;text-transform:none;font-size:11px}
+.shop-live-offers{position:absolute;z-index:3;left:max(48%,calc((100% - 1220px)/2 + 495px));right:max(32px,calc((100% - 1220px)/2));bottom:62px;opacity:0;transform:translate3d(0,35px,0) scale(.94);pointer-events:none}
+.shop-offers-heading{display:grid;gap:4px;margin:0 0 10px 4px;color:#2e7953;text-shadow:0 1px 5px #fff;font-size:9px;font-weight:800;letter-spacing:1.2px}
+.shop-offers-heading b{color:#193c2a;font:800 16px Manrope,system-ui,sans-serif;letter-spacing:-.3px}
+.shop-offers-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.shop-offer-card{min-width:0;min-height:119px;padding:12px;border:1px solid #e1e9e1;border-radius:15px;background:#fffffff2;box-shadow:0 10px 26px #173a251a;text-align:left;color:#1c3928;display:flex;flex-direction:column;justify-content:space-between;gap:9px;backdrop-filter:blur(12px);transition:transform .18s,border-color .18s,box-shadow .18s}
+.shop-offer-card:hover{transform:translateY(-3px);border-color:#9fcbb0;box-shadow:0 15px 32px #173a2524}
+.shop-offer-category{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#718276;font-size:9px}
+.shop-offer-card>b{display:-webkit-box;overflow:hidden;-webkit-line-clamp:2;-webkit-box-orient:vertical;font:800 12px/1.35 Manrope,system-ui,sans-serif}
+.shop-offer-price{display:flex;align-items:center;gap:5px;color:#24764d}
+.shop-offer-price strong{font:800 13px Manrope,system-ui,sans-serif;white-space:nowrap}
+.shop-offer-price del{overflow:hidden;color:#8b968d;font-size:9px;text-overflow:ellipsis;white-space:nowrap}
+.shop-offer-price svg{margin-left:auto;flex-shrink:0}
+.shop-no-offers{padding:16px;border:1px solid #e1e9e1;border-radius:14px;background:#fffffff0;color:#627369;font-size:12px;box-shadow:0 8px 25px #173a2516}
+.shop-progress{position:absolute;z-index:4;bottom:0;left:0;right:0;height:3px;background:#d9e7d8}
+.shop-progress>span{display:block;width:100%;height:100%;background:#36895d;transform:scaleX(0);transform-origin:left center}
+.shop-canvas.scene-unavailable{z-index:0;background:radial-gradient(ellipse at 74% 60%,#d5e9c7 0 25%,transparent 55%),linear-gradient(135deg,#e9f2e7,#f7f5ea)}
+.scene-unavailable canvas{display:none}
+.shop-scene-fallback{position:absolute;z-index:0;inset:0;display:flex;align-items:center;justify-content:flex-end;gap:22px;padding:8vw;font-size:clamp(60px,10vw,130px)}
+.shop-scene-message{position:absolute;z-index:5;right:20px;top:15px;padding:8px 12px;border:1px solid #dfe9df;border-radius:10px;background:#ffffffdf;color:#627369;font-size:10px}
+@media(max-width:900px){
+  .scroll-shop-experience{height:205vh;min-height:1250px}
+  .shop-copy{left:32px;width:min(410px,48vw)}
+  .shop-copy h1{font-size:clamp(42px,6.2vw,59px)}
+  .shop-live-offers{left:44%;right:24px}
+  .shop-stage-footer{left:26px;right:26px}
+}
+@media(max-width:650px){
+  .scroll-shop-experience{height:200vh;min-height:1180px}
+  .shop-stage{height:calc(100svh - 68px);min-height:540px;top:68px}
+  .shop-scene-wash{background:linear-gradient(90deg,rgba(248,250,248,.9),rgba(248,250,248,.66) 58%,rgba(248,250,248,.1)),linear-gradient(0deg,rgba(238,246,236,.64),transparent 44%)}
+  .shop-copy{top:37%;left:20px;right:20px;width:auto;transform:translateY(-50%)}
+  .shop-step{margin-top:19px}
+  .shop-copy h1{max-width:360px;font-size:clamp(39px,10vw,54px);letter-spacing:-2.7px;margin:9px 0 11px}
+  .shop-copy p{max-width:330px;font-size:13px;line-height:1.55;margin-bottom:15px}
+  .shop-actions{gap:7px}
+  .shop-actions .primary-btn,.shop-actions .ghost-btn{min-height:40px;padding-inline:11px;font-size:11px}
+  .shop-drag-hint{margin-top:14px;font-size:10px}
+  .shop-live-offers{left:14px;right:14px;bottom:53px}
+  .shop-offers-heading{margin-bottom:7px}
+  .shop-offers-heading b{font-size:14px}
+  .shop-offers-row{gap:6px}
+  .shop-offer-card{min-height:95px;padding:8px;border-radius:11px;gap:6px}
+  .shop-offer-card>b{font-size:10px}
+  .shop-offer-category{font-size:8px}
+  .shop-offer-price{gap:3px}
+  .shop-offer-price strong{font-size:10px}
+  .shop-offer-price del{font-size:8px}
+  .shop-offer-price svg{width:12px}
+  .shop-stage-footer{left:16px;right:16px;bottom:17px;font-size:7px;letter-spacing:.7px}
+  .shop-scroll-hint{font-size:10px}
+}
+@media(prefers-reduced-motion:reduce){
+  .shop-offer-card{transition:none}
+}
